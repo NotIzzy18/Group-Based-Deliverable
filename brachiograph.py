@@ -13,7 +13,7 @@ B2=Pin(13) # Reset to 0,0
 B3=Pin(12) # Shutdown
 
 for wave in (S1,S2,S3):
-    wave.freq(30)
+    wave.freq(50)
 
 wristup=180 # Wrist constants
 wristdown=70
