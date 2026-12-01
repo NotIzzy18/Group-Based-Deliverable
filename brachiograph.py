@@ -124,6 +124,6 @@ while True:
         shutdown()
     target=gettarget() # Potentiometer positions list is taken to form the coordinates of the target
     printstatus(target)
-    reqangles=[0,0]#calc(target)
+    reqangles=calc(target)
     move(S1,reqangles[0]) # Move the arm to its target
     move(S2,reqangles[1])
