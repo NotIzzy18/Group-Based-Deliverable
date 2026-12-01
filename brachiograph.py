@@ -39,6 +39,50 @@ def gettarget() -> list:
     # TODO: Filter out noise to eliminate jitter. Min is 288, max is 65535.
     return raw
 
+def callibration_setup(txt):
+    with open(txt, "r+") as file:
+        data = file.read()
+        data = data.split()
+        
+        x = 0 # initalize variable for index
+        elbow_angles = {} # initalize dict for elbow where key is desired angle and value is actual angle
+        shoulder_angles = {} # initalize dict for elbow where key is desired angle and value is actual angle
+        
+        for i in data:
+            if data[x] == "E": # if set of angles is from elbow calibration...
+                elbow_angles[int(data[x+1])] = int(data[x+2]) # add following angles to dict where key is desired angle and value is actual angle
+                x+=1
+            elif data[x] == "S": # if set of angles is from shoulder calibration...
+                shoulder_angles[int(data[x+1])] = int(data[x+2]) # add following angles to dict where key is desired angle and value is actual angle
+                x+=1
+            else: # ignores actual angles 
+                x+=1
+                pass
+    return (elbow_angles, shoulder_angles)
+
+def send_compensated_angle(joint, desired_angle):
+    elbow_angles = callibration_setup("calibration_data_2.txt")[0] # ensures that dict of angles is in proper variable (index 0 = elbow angles); reads calibration data
+    shoulder_angles = callibration_setup("calibration_data_2.txt")[1] # ensures that dict of angles is in proper variable (index 1 = shoulder angles); reads calibration data
+    
+    lower_key = abs((desired_angle // 10)*10) # division by 10 as a whole number will give lower key, since table is in 10 degree increments
+    upper_key = lower_key + 10 # adding 10 to lower key will result in the next key, since 10 degree increments
+    
+    if joint == "e": # if joint used is elbow...
+        keys = elbow_angles.keys() # initializes list to make seeing whether or not desired angle is a multitple of 10 easier
+        if desired_angle in keys: # if desired angle is a multiple of 10, less math needed since error is just difference of desired and actual angles from dict
+            error = desired_angle - elbow_angles[desired_angle]
+            calibrated_angle = desired_angle + error
+        else: # interpolation formula
+            calibrated_angle = float(elbow_angles[lower_key]) + ((desired_angle - lower_key)*(float(elbow_angles[upper_key]) - float(elbow_angles[lower_key]))/(upper_key - lower_key))
+    elif joint == "s": # if joint used is shoulder...
+        keys = shoulder_angles.keys() # initializes list to make seeing whether or not desired angle is a multitple of 10 easier
+        if desired_angle in keys: # if desired angle is a multiple of 10, less math needed since error is just difference of desired and actual angles from dict
+            error = desired_angle - shoulder_angles[desired_angle]
+            calibrated_angle = desired_angle + error
+        else: # interpolation formula          
+            calibrated_angle = float(shoulder_angles[lower_key]) + ((desired_angle - lower_key)*(float(shoulder_angles[upper_key]) - float(shoulder_angles[lower_key]))/(upper_key - lower_key))
+    return calibrated_angle
+
 def calc(target:list) -> list:
     '''Calculate the servo angles required the reach the target (arg1).'''
     # Inverse kinematics to be done here
@@ -48,22 +92,21 @@ def calc(target:list) -> list:
     end_position_x = float(target[0])
     end_position_y = float(target[1])
     
-    print(end_position_x)
-    print(end_position_y)
-    
-    shoulder_position = [-50.0, 139.5] # coordinates of shoulder position if origin is bottom left corner of page
+    shoulder_position = [-50.0, 139.5]
     
     end_position = math.sqrt(((shoulder_position[0] - end_position_x)**2.0) + (shoulder_position[1] - end_position_y)**2.0)
     xaxis_end_position = math.sqrt(((shoulder_position[0] - end_position_x)**2.0) + (end_position_y)**2.0)
     
     angle_bac = math.acos(((La)**2 + (end_position)**2 - (Lb)**2)/(2*La*end_position)) # b = elbow; a = shoulder; c = wrist
-    angle_acb = math.asin(((La)*(math.sin(angle_bac)))/(Lb)) # b = elbow; a = shoulder; c = wrist
-    angle_yac = math.acos(((shoulder_position[1])**2 + (end_position)**2 - (xaxis_end_position)**2)/(2*(shoulder_position[1])*(end_position))) # y = y-axis (vertical); a = shoulder; c = wrist
+    angle_acb = math.asin(((La)*(math.sin(angle_bac)))/(Lb)) # a = shoulder; c = wrist; b = elbow
+    angle_yac = math.acos(((shoulder_position[1])**2 + (end_position)**2 - (xaxis_end_position)**2)/(2*(shoulder_position[1])*(end_position))) # y = y-axis; a = shoulder; c = wrist;
     
-    alpha = math.degrees(angle_bac) + math.degrees(angle_yac) # alpha = servo position of shoulder
-    beta = math.degrees(angle_bac) + math.degrees(angle_acb) # beta = servo position of elbow
+    alpha = -65 + math.degrees(angle_bac) + math.degrees(angle_yac) # alpha = angle for shoulder
+    beta = -85 + math.degrees(angle_bac) + math.degrees(angle_acb) # beta = angle for elbow
     
-    return [alpha,beta] # The required angles
+    resulting_angles = [send_compensated_angle("s", alpha), send_compensated_angle("e", beta)]
+    
+    return (resulting_angles)
 
 move(S3,wristup)
 def toggle_wrist() -> None:
