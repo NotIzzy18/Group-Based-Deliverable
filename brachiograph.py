@@ -1,4 +1,4 @@
-from machine import Pin,PWM,ADC
+from machine import Pin,PWM,ADC,RTC
 import math
 from time import sleep
 
@@ -12,6 +12,9 @@ B1=Pin(22) # Up/down toggle
 B2=Pin(13) # Reset to 0,0
 B3=Pin(12) # Shutdown
 
+for wave in (S1,S2,S3):
+    wave.freq(30)
+
 wristup=180 # Wrist constants
 wristdown=70
 
@@ -24,14 +27,17 @@ def translate(angle:float) -> int:
     return int(angle*deg+MIN)
 
 def move(servo:PWM,deg:int) -> None:
-    '''Move a servo (arg1) by arg2 degrees.'''
+    '''Set a servo (arg1) to an angle of arg2 degrees.'''
     servo.duty_u16(translate(deg))
     return
 
 def gettarget() -> list:
     '''Turn the potentiometers' positions into useable xy coordinartes by filtering out noise.'''
+    raw=[]
+    for servo in (P1,P2):
+        raw.append(servo.read_u16())
     # TODO: Filter out noise to eliminate jitter. Min is 288, max is 65535.
-    return [P1.read_u16(),P2.read_u16()]
+    return raw
 
 def calc(target:list) -> list:
     '''Calculate the servo angles required the reach the target (arg1).'''
@@ -86,7 +92,16 @@ def shutdown() -> None:
     S1.deinit()
     exit()
 
-log=""
+rtc=RTC()
+def gettime() -> str:
+    tuple=rtc.datetime()
+    return f"{tuple[4]:02d}:{tuple[5]:02d}:{tuple[6]:02d}" # return only mm:ss:ms
+
+log=[]
+def writelog(msg:str) -> None:
+    log.append(f"{gettime()}: {msg}")
+    if len(log)>10: log.pop(0)
+
 def printstatus(pots:list) -> None:
     '''Print readings of all hardware inputs.'''
     print("\x1b[2J\x1b[H",end="") # clear screen
@@ -94,21 +109,21 @@ def printstatus(pots:list) -> None:
 Toggle btn:   {B1.value()}\n\
 Reset btn:    {B2.value()}\n\
 Shutdown btn: {B3.value()}")
-    print(log)
+    print("\n".join(log))
     return
 
 while True:
     if int(B1.value())==1:
-        log+=f"\nToggle signal detected"
+        writelog("Toggle signal detected")
         toggle_wrist()
     elif int(B2.value())==1:
-        log+=f"\nReset signal detected"
+        writelog("Reset signal detected")
         reset()
     elif int(B3.value())==1:
-        log+=f"\nShutdown signal detected"
+        writelog("Shutdown signal detected")
         shutdown()
     target=gettarget() # Potentiometer positions list is taken to form the coordinates of the target
     printstatus(target)
-    reqangles=calc(target)
-    move(S1,reqangles[0]) # Move the first servo to its target
+    reqangles=[0,0]#calc(target)
+    move(S1,reqangles[0]) # Move the arm to its target
     move(S2,reqangles[1])
