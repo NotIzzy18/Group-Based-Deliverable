@@ -33,11 +33,8 @@ def move(servo:PWM,deg:int) -> None:
 
 def gettarget() -> list:
     '''Turn the potentiometers' positions into useable xy coordinartes by filtering out noise.'''
-    raw=[]
-    for servo in (P1,P2):
-        raw.append(servo.read_u16())
     # TODO: Filter out noise to eliminate jitter. Min is 288, max is 65535.
-    return raw
+    return [P1.read_u16(), P2.read_u16()]
 
 def callibration_setup(txt):
     with open(txt, "r+") as file:
