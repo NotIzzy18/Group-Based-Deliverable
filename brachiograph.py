@@ -103,9 +103,7 @@ def calc(target:list) -> list:
     sin_angle_acb = max(-1.0, min(1.0, sin_angle_acb))
     angle_acb = math.asin(sin_angle_acb)  # b = elbow; a = shoulder; c = wrist
     
-    cos_angle_yac = (shoulder_position[1]**2 + end_position**2 - xaxis_end_position**2) / (2 * shoulder_position[1] * end_position) # Calculate angle YAC using the cosine rule
-    cos_angle_yac = max(-1.0, min(1.0, cos_angle_yac)) # Keep the cosine value between -1 and 1
-    angle_yac = math.acos(cos_angle_yac) # Calculate angle YAC in radians
+    angle_yac = math.atan2(end_position_y - shoulder_position[1], end_position_x - shoulder_position[0]) # Calculate angle YAC in radians
     
     alpha = -65 + math.degrees(angle_bac) + math.degrees(angle_yac) # alpha = angle for shoulder; -65 accounts for offset
     beta = -85 + math.degrees(angle_bac) + math.degrees(angle_acb) # beta = angle for elbow; -85 accounts for offset
