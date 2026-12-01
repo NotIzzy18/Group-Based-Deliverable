@@ -16,7 +16,7 @@ for wave in (S1,S2,S3):
     wave.freq(50)
 
 wristup=180 # Wrist constants
-wristdown=70
+wristdown=160
 
 def translate(angle:float) -> int:
     '''Translate an angle to the duty factor required to assume it.'''
