@@ -33,7 +33,7 @@ def move(servo:PWM,deg:int) -> None:
 
 def gettarget() -> list:
     '''Turn the potentiometers' positions into useable xy coordinartes by filtering out noise.'''
-    # TODO: Filter out noise to eliminate jitter. Min is 288, max is 65535.
+    # TODO: Filter out noise to eliminate jitter. Min is 384, max is 65535.
     return [P1.read_u16(), P2.read_u16()]
 
 def callibration_setup(txt):
